@@ -1,5 +1,7 @@
 import * as assert from 'assert';
+import * as fs from 'fs';
 import * as vscode from 'vscode';
+import { getDestPath } from '../../src/downloader';
 import { Formatter } from '../../src/shFormat';
 
 const EXTENSION_ID = 'vs-shell-format.shell-format-secure';
@@ -18,6 +20,20 @@ suite('shfmt parse errors become diagnostics', function () {
       extensionPath: ext.extensionPath,
       subscriptions: [] as vscode.Disposable[],
     } as vscode.ExtensionContext);
+    // activate() tracks install in dist/. This Formatter imports out/ and does not see that promise.
+    const dest = getDestPath(formatter.context);
+    const deadline = Date.now() + 55000;
+    for (;;) {
+      try {
+        await fs.promises.access(dest, fs.constants.X_OK);
+        break;
+      } catch (err) {
+        if (Date.now() >= deadline) {
+          throw new Error(`shfmt not ready: ${dest}`, { cause: err });
+        }
+        await new Promise(resolve => setTimeout(resolve, 50));
+      }
+    }
   });
 
   test('subscribes diagnosticCollection for dispose', () => {
